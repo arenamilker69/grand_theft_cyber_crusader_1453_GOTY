@@ -28,6 +28,19 @@ bool SkeletonModel::installReferenceRig(std::string& error) {
     const std::size_t count = sourceStructures_.size();
     const std::size_t missing = static_cast<std::size_t>(-1); std::vector<std::size_t> mapping(count, missing), queue;
     std::vector<bool> visited(count); FingerReferenceFrames fingerFrames(count);
+    // The rig treats each radius/ulna pair as one forearm body and each
+    // tibia/fibula pair as one shin body. Source labels remain available as
+    // aliases so anatomical measurement and source-mesh provenance are kept.
+    std::vector<std::size_t> canonical(count);
+    for (std::size_t i=0;i<count;++i) canonical[i]=i;
+    const auto mergePair=[&](const char* a,const char* b) {
+        const int ia=sourceStructure(a),ib=sourceStructure(b);
+        if(ia>=0 && ib>=0)canonical[static_cast<std::size_t>(ia)]=static_cast<std::size_t>(ib);
+    };
+    mergePair("Ulna_L","Radius_L"); mergePair("Ulna_R","Radius_R");
+    mergePair("Fibula_L","Tibia_L"); mergePair("Fibula_R","Tibia_R");
+    std::size_t canonicalCount=0;
+    for(std::size_t i=0;i<count;++i)if(canonical[i]==i)++canonicalCount;
     std::vector<double> neutralAlignments(count+1,-1.0);
     AnatomicalKinematicTree rig;
     std::vector<AnatomicalKinematicTree::PoseUpdate> bindPose;
@@ -70,8 +83,11 @@ bool SkeletonModel::installReferenceRig(std::string& error) {
     for (std::size_t head=0; head<queue.size(); ++head) {
         const auto parent = queue[head];
         for (const auto& link : sourceLinks_) {
-            if (link.first != parent && link.second != parent) continue;
-            const auto child = link.first == parent ? link.second : link.first;
+            const bool firstIsParent=canonical[link.first]==parent;
+            const bool secondIsParent=canonical[link.second]==parent;
+            if(!firstIsParent && !secondIsParent)continue;
+            if(firstIsParent && secondIsParent)continue;
+            const auto child=canonical[firstIsParent ? link.second : link.first];
             if (visited[child]) continue;
             fingerFrames.inherit(parent,child);
             const auto& parentName = sourceStructures_[parent].name;
@@ -89,7 +105,7 @@ bool SkeletonModel::installReferenceRig(std::string& error) {
                 const Vec3 axis=kneeAxes_[side].medialDirection * (side==0 ? -1.0 : 1.0);
                 JointRigidTransform frame; frame.translation=kneeAxes_[side].origin;
                 auto joint=CalibratedRotationalJoint::create(frame,frame,
-                    {{axis,-0.7*135*toRadians,0.7*135*toRadians}});
+                    {{axis,-0.7*135*toRadians,0.7*135*toRadians,JointAxisRole::Coupled}});
                 if (!joint) { error="Invalid patellar joint " + childName; return false; }
                 body=rig.addJoint(mapping[parent],*joint); coupledPatella=true;
             } else if (bounds) {
@@ -281,16 +297,30 @@ bool SkeletonModel::installReferenceRig(std::string& error) {
                     const Vec3 axial=link.mobility=="sternoclavicular" ? shoulders[side]->clavicleAxis : Vec3{sign,0,0};
                     axes.push_back({axial,-30*toRadians,30*toRadians}); bindAngles.push_back(0);
                 }
-                if (alignToNeutral && link.mobility!="hip_ball_socket") { axes.push_back({alignmentAxis,0,3.14159265358979323846}); bindAngles.push_back(0); }
+                if (alignToNeutral && link.mobility!="hip_ball_socket") {
+                    axes.push_back({alignmentAxis,0,3.14159265358979323846,JointAxisRole::Alignment}); bindAngles.push_back(0);
+                }
                 if (length(toeYawAxis)>1e-8) { axes.push_back({toeYawAxis,-1.57079632679,1.57079632679}); bindAngles.push_back(0); }
-                if (link.mobility=="elbow_hinge" && alignToNeutral) { const auto r=*referenceBendRange("radioulnar_pivot"); axes.push_back({forearmAxis*(side==0 ? 1.0 : -1.0),r.extension*toRadians,r.flexion*toRadians}); bindAngles.push_back(0); }
+                if (link.mobility=="elbow_hinge" && alignToNeutral) { const auto r=*referenceBendRange("radioulnar_pivot"); axes.push_back({forearmAxis*(side==0 ? 1.0 : -1.0),r.extension*toRadians,r.flexion*toRadians,JointAxisRole::Coupled}); bindAngles.push_back(0); }
                 if (link.mobility == "hip_ball_socket" && hasKneeAxes_) {
                     // Internal/external rotation around the femoral shaft.
                     const Vec3 shaft=frameVector(joint_detail::rotate({0,0,1},-*pelvisAngle),{0,side==0 ? -1.0 : 1.0,0});
                     const auto rotation=*referenceBendRange("hip_rotation"), abduction=*referenceBendRange("hip_abduction");
                     axes.push_back({shaft,rotation.extension*toRadians,rotation.flexion*toRadians}); bindAngles.push_back(0);
                     axes.push_back({{0,0,side==0 ? 1.0 : -1.0},abduction.extension*toRadians,abduction.flexion*toRadians}); bindAngles.push_back(0);
-                    axes.push_back({alignmentAxis,0,3.14159265358979323846}); bindAngles.push_back(0);
+                    axes.push_back({alignmentAxis,0,3.14159265358979323846,JointAxisRole::Alignment}); bindAngles.push_back(0);
+                }
+                if (link.mobility == "shoulder_ball_socket") {
+                    const auto abduction=*referenceBendRange("shoulder_abduction");
+                    const auto rotation=*referenceBendRange("shoulder_rotation");
+                    const Vec3 abdAxis=normalized(cross(axis,down));
+                    axes.push_back({abdAxis,abduction.extension*toRadians,abduction.flexion*toRadians}); bindAngles.push_back(0);
+                    axes.push_back({down,rotation.extension*toRadians,rotation.flexion*toRadians}); bindAngles.push_back(0);
+                }
+                if (link.mobility == "wrist_condyloid") {
+                    const auto deviation=*referenceBendRange("wrist_deviation");
+                    const Vec3 devAxis=normalized(cross(axis,down));
+                    axes.push_back({devAxis,deviation.extension*toRadians,deviation.flexion*toRadians}); bindAngles.push_back(0);
                 }
                 auto joint = CalibratedRotationalJoint::create(parentFrame,frame,axes);
                 if (!joint || !joint->setAngles(bindAngles)) { error = "Invalid source joint " + childName; return false; }
@@ -306,7 +336,11 @@ bool SkeletonModel::installReferenceRig(std::string& error) {
             mapping[child] = *body; visited[child] = true; queue.push_back(child);
         }
     }
-    if (queue.size() != count) { error = "Anatomical source graph is disconnected"; return false; }
+    if (queue.size() != canonicalCount) { error = "Anatomical source graph is disconnected"; return false; }
+    for(std::size_t i=0;i<count;++i)if(canonical[i]!=i) {
+        if(mapping[canonical[i]]==missing){error="Merged source bone has no rig body";return false;}
+        mapping[i]=mapping[canonical[i]];
+    }
     rig.captureBindPose();
     if (!setSourceRig(std::move(rig),mapping,error)) return false;
     referenceBindPose_ = std::move(bindPose);
