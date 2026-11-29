@@ -49,10 +49,10 @@ function boneChain(name) {
   const side = name.endsWith('_L') ? 'L' : 'R';
   if (name.startsWith('Scapula_') || name.startsWith('Clavicula_')) return [`girdle${side}`];
   if (name.startsWith('Humerus_')) return [`girdle${side}`, `shoulder${side}`];
-  if (name.startsWith('Radius_')) return [`girdle${side}`, `shoulder${side}`, `elbow${side}`];
+  if (name.startsWith('Radius_') || name.startsWith('Ulna_')) return [`girdle${side}`, `shoulder${side}`, `elbow${side}`];
   if (name.startsWith('Hand')) return [`girdle${side}`, `shoulder${side}`, `elbow${side}`, `wrist${side}`];
   if (name.startsWith('Femur_')) return [`hip${side}`];
-  if (name.startsWith('Patella_') || name.startsWith('Tibia_')) return [`hip${side}`, `knee${side}`];
+  if (name.startsWith('Patella_') || name.startsWith('Tibia_') || name.startsWith('Fibula_')) return [`hip${side}`, `knee${side}`];
   if (isFootBone(name)) return [`hip${side}`, `knee${side}`, `ankle${side}`];
   return [];
 }

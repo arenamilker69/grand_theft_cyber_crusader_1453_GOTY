@@ -18,7 +18,7 @@ trap 'rm -rf "$TMP"' EXIT
 cd "$ROOT"
 CXX="${CXX:-g++}"
 SOURCES=(
-  native/human.cpp native/io.cpp native/hair.cpp native/fit.cpp native/render.cpp src/core/json.cpp
+  native/human.cpp native/io.cpp native/hair.cpp native/fit.cpp src/core/json.cpp
   native/client/client.cpp native/client/raster.cpp native/client/raster_frame.cpp native/client/hud.cpp
   native/client/human_renderer.cpp native/client/human_renderer_draw.cpp native/client/human_materials.cpp
   native/client/blockbody.cpp native/client/skeleton_body.cpp native/client/skeleton_body_reference.cpp

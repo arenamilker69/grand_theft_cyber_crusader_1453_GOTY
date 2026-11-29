@@ -215,10 +215,8 @@ The exact object names are in `obj-groups.tsv`. These are the fit branches:
 - `Pelvis_L`, `Pelvis_R`, `Sacrum`: one pelvis-ring fit; the ring is not bent.
 - `Scapula_L/R`, `Clavicula_L/R`: shared shoulder frame.
 - `Humerus_L/R`: shoulder frame, then upper-arm span branch.
-- `Radius_L/R` and all hand pieces: arm branch around the elbow frame.
-  `Radius_L/R` each include the fused Ulna shape.
-- Leg and foot pieces: body map plus special shin/foot-height fit.
-  `Tibia_L/R` each include the fused Fibula shape.
+- `Radius_L/R`, `Ulna_L/R`, and all hand pieces: arm branch around the elbow frame.
+- Leg and foot pieces, including `Tibia_L/R` and `Fibula_L/R`: body map plus special shin/foot-height fit.
 
 The head-side C1 join and neck-side C2 use their matching source landmarks and
 separate fit branches. C7/T1 and L5/Sacrum are mapped by the body fit; the
@@ -242,11 +240,12 @@ Use the TSV to find the exact object.
 | `torso` | `T1` through `T12`, `L1` through `L5`, ribs, `Sternum` |
 | `hip` | `Pelvis_L`, `Pelvis_R`, `Sacrum` |
 | `shoulder` | scapulae and clavicles |
-| `arm` | humeri, radius meshes, hand pieces |
-| `leg` | femurs, patellae, tibia meshes, foot pieces |
+| `arm` | humeri, radii, ulnae, hand pieces |
+| `leg` | femurs, patellae, tibiae, fibulae, foot pieces |
 
-`Radius_L/R` each show Radius plus Ulna. `Tibia_L/R` each show Tibia plus
-Fibula. Those pairs are fused in the OBJ. TSV lists every exact object name.
+Radius, ulna, tibia, and fibula are separate OBJ objects on each side.
+The viewer moves each forearm or shin pair together at its joint; the OBJ itself
+has no rig. TSV lists every exact object name.
 
 ## Units and JSON
 
